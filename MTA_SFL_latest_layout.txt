@@ -1,0 +1,922 @@
+                                                                                                                                                                                                                      1
+
+Multi-Tier Adaptive Split Learning for Dynamic
+Latency Minimization in Decentralized UAV-IoT
+
+                         Swarms
+
+                                                             Juhi Jha
+                             Department of Mathematical Sciences, IIT (BHU) Varanasi
+
+   Abstract--The deployment of decentralized Edge Intelligence    dynamic UAV environments introduces a critical challenge
+in UAV and IoT networks is often limited by dynamic bottle-       known as the "dynamic bottleneck." Traditional SL relies on
+necks caused by changing network conditions, channel quality,     a fixed split point between a client and a server, which does
+and device energy. Traditional Split Federated Learning (SFL)     not adapt well to changing conditions.
+methods struggle to adapt in such environments. To address this,
+we propose Multi-Tier Adaptive Split Federated Learning (MTA-        Recent work has combined Split Learning (SL) and Fed-
+SFL), a novel framework designed for efficient management of      erated Learning (FL) into Split Federated Learning (SFL) to
+both data routing and computational workload.                     balance data privacy and computational offloading. However,
+                                                                  existing SFL frameworks remain fundamentally rigid, assum-
+   Our approach connects static ground IoT devices with mobile    ing stable client-server connections and fixed split configura-
+UAVs using an N : 1 OFDMA-based association, forming a four-      tions across all nodes. In UAV swarms, frequent variations
+tier pipeline: IoT  Primary UAV  Relay UAV  Cloud. This           in network topology, channel quality, and battery levels can
+structure ensures data privacy by avoiding raw data sharing.      disrupt the training process. If a designated processing UAV
+                                                                  runs out of energy or a communication link becomes unstable,
+   To handle dynamic bottlenecks, we use two learning agents.     the entire pipeline can stall, leading to increased latency and
+A DDQN based agent, augmented with a Pseudo-Count Ex-             energy inefficiency.
+ploration strategy, establishes the optimal physical route and
+selects the best relay UAV by balancing network stability and        To address these fundamental limitations, this paper pro-
+communication delay. This method helps the system avoid getting   poses a novel Multi-Tier Adaptive Split Federated Learning
+stuck by trying new network paths. It uses a balanced strategy    (MTA-SFL) framework. We extend the two-node Split Learn-
+that maintains stable "small-world" links while also choosing     ing (SL) setup to dynamic four-tier architecture. To manage
+shorter paths to reduce communication delay. While a LinUCB-      congestion at the ground level, the system begins with an
+based contextual bandit decides how to split the neural network   N : 1 OFDMA-based association, where multiple IoT devices
+workload based on available energy, computation power, and        connect to a Primary UAV based on the highest Signal-to-
+bandwidth. If a relay UAV has low resources, it can act only as   Noise Ratio (SNR). The architecture then extends through a
+a bridge, shifting computation to the cloud.                      Relay UAV and finally to the Cloud Server. The deep neural
+                                                                  network is dynamically split across these four tiers, ensuring
+   We also apply Top-k sparsification to reduce communication     that raw and sensitive data always remains on the local IoT
+overhead. The system is theoretically shown to converge to        device. Only smashed data are transmitted through the UAV
+a stable solution, minimizing overall inefficiency. Experimental  network, preserving data privacy.
+results demonstrate that the MTA-SFL scheme reduces overall
+delay by % without affecting accuracy, compared to the existing      To successfully handle the dynamic bottleneck under vary-
+SFL approach.                                                     ing network conditions, we introduce a sequential multi-agent
+                                                                  decision framework. This framework jointly optimizes both the
+   Index Terms--Split Federated Learning, UAV Swarms, Con-        routing path and the distribution of computational workload
+textual Bandits, Deep Reinforcement Learning, Pseudo-Count        before each training round.
+Exploration, Edge Computing.
+                                                                     First, a Double Deep Q-Network (DDQN) agent determines
+                          I. INTRODUCTION                         the optimal routing path by selecting the appropriate Relay
+                                                                  UAV. To avoid routing stagnation and promote exploration of
+T HE rapid growth of Internet of Things (IoT) devices has         more reliable network structures, the agent is augmented with
+      driven a paradigm shift from centralized cloud computing    a Pseudo-Count Exploration strategy. The routing policy is
+toward decentralized Edge Intelligence. To process the large      designed using a hybrid reward function that balances network
+volume of data generated at the network edge while main-          stability and efficiency. It considers the Local Clustering
+taining privacy, collaborative approaches such as Federated       Coefficient to maintain robust and fault-tolerant "small-world"
+Learning (FL) and Split Learning (SL) have gained significant     connectivity, while also minimizing path length to reduce
+attention. However, deploying complex Deep Neural Networks        multi-hop communication delay.
+(DNNs) directly on resource constrained IoT devices remains
+impractical due to their limited computational capacity and          Once the routing path is selected, a Contextual Bandit (Lin-
+strict battery constraints.                                       UCB) algorithm evaluates the real-time resource context of the
+
+   While most IoT devices are static or only slightly mobile,
+UAVs offer flexibility by providing on-demand computation
+and communication support, forming dynamic IoT-UAV edge
+networks. Despite their potential, applying SL in highly
+                                                                  2
+
+multi-hop network, including residual energy, computational       B. Adaptive Two-Tier Splitting Frameworks
+capacity, and available bandwidth. Based on this information,
+it determines the optimal multi-point DNN splitting strategy         To improve flexibility, adaptive methods dynamically adjust
+(p1, p2, p3). If the selected Relay UAV has limited energy,       the split point during training. Techniques such as DRL-based
+the algorithm dynamically configures it to act purely as a        approaches and resource-aware optimization strategies aim to
+topological bridge (p2 = p3), safely offloading all remain-       reduce latency and consider factors like energy and privacy.
+ing computation to the Cloud Server without disrupting the
+established physical routing link.                                   However, these methods face key limitations in highly
+                                                                  dynamic environments. First, many require extensive of-
+   The most important things this work introduces are the         fline profiling or pre-trained models, making them im-
+following:                                                        practical for resource-constrained and rapidly changing IoT
+                                                                  settings. Second, they treat routing and computation sep-
+   1) We introduce a hierarchical IoT­UAV­Cloud framework         arately--optimizing workload without considering network
+       with an N : 1 association, enabling efficient handling of  conditions, or vice versa. This ignores the strong interdepen-
+       multiple ground devices while dynamically distributing     dence between routing capacity and split decisions, which is
+       DNN computation. This design ensures that raw data         critical in multi-hop UAV networks.
+       remains local, preserving privacy.
+                                                                  C. Gap and Proposed Solution
+   2) A coordinated decision process is introduced, where a
+       DDQN agent handles routing and a LinUCB agent man-            Existing work largely assumes simple two-tier architectures,
+       ages workload allocation. We develop a routing strategy    relies on heavy offline analysis, and overlooks the importance
+       with Pseudo-Count Exploration that balances network        of robust routing. As a result, there is a clear need for a
+       stability and efficiency by considering both clustering    lightweight, fully adaptive framework that jointly optimizes
+       structure and path length, reducing route failures in      routing and computation in real time.
+       dynamic environments.
+                                                                     To address this, we propose the Multi-Tier Adaptive Split
+   3) Through the "topological bridge" mechanism, computa-        Federated Learning (MTA-SFL) framework. Unlike traditional
+       tional loads never exceed physical capabilities, drasti-   SFL, it operates over a flexible four-tier architecture and
+       cally extending the battery lifetime of the UAV swarm.     supports N : 1 associations to efficiently manage multiple
+       Top-k sparsification is applied to compress intermediate   IoT devices. A sequential decision process is used, where a
+       data, reducing communication overhead over bandwidth-      DDQN agent selects a reliable routing path, and a LinUCB-
+       constrained UAV links.                                     based method dynamically determines the optimal split based
+                                                                  on real-time resource conditions.
+   4) We provide analytical proof that the interaction between
+       the DDQN and LinUCB agents converges to a stable              Importantly, we introduce a "topological bridge" mecha-
+       solution with low cumulative system regret.                nism, allowing resource-limited UAVs to act purely as for-
+                                                                  warding nodes while offloading computation to the cloud. This
+   5) Extensive experiments are conducted through simula-         ensures continuous operation without overloading devices.
+       tions on a Raspberry Pi and a fast computing platform      Combined with Top-k sparsification and theoretical conver-
+       to measure the performance of the proposed DSFL            gence guarantees, MTA-SFL provides a scalable and robust
+       framework. The system's performance is assessed across     solution for dynamic UAV-IoT networks.
+       multiple metrics, including accuracy, training duration,
+       CPU utilization, memory usage, and data transfer rates.
+
+                         II. RELATED WORK                                                 III. SYSTEM MODEL
+
+   Extensive research combining Split Learning (SL) and Fed-         We consider a dynamic UAV-assisted network supporting a
+erated Learning (FL) has led to the development of Split          dense set of static (or quasi-static) IoT devices for distributed
+Federated Learning (SFL) frameworks, aimed at reducing            Deep Neural Network (DNN) training. The system is modeled
+computational load on edge devices while preserving data          as a time-varying directed graph G(t) = (V, E(t)), where
+privacy. These approaches can generally be categorized into       V = N  Upri  U  {S} represents IoT devices, Primary
+two types: static splitting and adaptive splitting.               UAVs, Relay UAVs, and the Cloud Server, and E(t) denotes
+                                                                  active wireless links at time t.
+A. Static Splitting Frameworks
+                                                                  A. Network Architecture and Multi-Tier Splitting
+   Early SFL methods rely on a fixed split point between client
+and server, typically assuming a simple 1 : 1 relationship           The proposed MTA-SFL framework operates over a four-
+and stable network conditions. While effective in controlled      tier pipeline, beginning with ground-to-air association and
+settings, these approaches lack flexibility. In dynamic environ-  followed by distributed computation.
+ments such as IoT-UAV networks--where device availability,
+channel quality, and battery levels vary--static splitting often     1) Dynamic Association Strategy: Due to the limited trans-
+leads to straggler issues, pipeline failures, and increased la-   mission power of ground sensors, each IoT device i  N
+tency. Moreover, they do not account for dense IoT scenarios      is associated with a Primary UAV j  Upri based on the
+requiring N : 1 communication, treating devices as isolated       maximum instantaneous Signal-to-Noise Ratio (SNR). Let
+nodes.
+                                                                                                                                                   3
+
+ai,j(t)  {0, 1} be the binary association indicator at time                                                   B. Topological Model
+slot t. The mapping rule is defined as:
+                                                                                                                 To model the dynamic connectivity of the aerial network
+                                                                                                              and ensure reliable data routing, the system is represented as
+                                                                                                              a time-varying directed graph G(t) = (V, E(t)). As defined
+            1,  if j = arg maxuUpri SNRi,u(t)                                                                 previously, V = N  Upri  U  {S} represents the set of
+                                                                                                              all participating nodes, while E(t) denotes the set of active
+                                                                                                              wireless links at time slot t.
+ai,j (t) =      and SNRi,j (t)  min            (1)
+                                                                                                                 1) Link Existence Condition: Due to mobility and channel
+            0, otherwise                                                                                      variations, a link between nodes i and j exists only if the
+                                                                                                              instantaneous SNR exceeds a threshold th:
+To avoid overloading of primary UAV, the mapping is subject
+
+to a strict capacity constraint: iN ai,j(t)  Kmax, where
+Kmax is the maximum number of simultaneous IoT connec-
+tions UAV j can support.
+
+   2) Bandwidth Multiplexing (OFDMA): Because multiple                                                        ei,j (t) =  1,  if SNRi,j (t)  th    (3)
+IoT devices (N : 1 mapping) will compute their Tier-1                                                                     0,  otherwise
+layers simultaneously and attempt to transmit their respec-
+tive smashed data payloads to the same Primary UAV. To                                                        This ensures that only reliable communication links are con-
+prevent interference, the Primary UAV acts as a local base                                                    sidered for data transmission.
+station and allocates Orthogonal Frequency-Division Multiple
+Access (OFDMA) sub-channels to its associated IoT clients.                                                       2) Local Clustering Coefficient (Robustness Metric): To
+If UAV j serves Kj devices with total bandwidth Btotal, the                                                   identify robust relay UAVs that form "Small World" hubs, we
+communication rate from IoT i to Primary UAV j is redefined                                                   evaluate the Local Clustering Coefficient (CC). For a candidate
+as:                                                                                                           Secondary Relay UAV ui  U , let Ni(t) = {uj | ei,j(t) = 1}
+                                                                                                              be the set of its directly connected neighbors, with a nodal
+Ri,j (t) =      Btotal  log2(1 + SNRi,j(t))    (2)                                                            degree of ki(t) = |Ni(t)|.
+                 Kj
+                                                                                                                 The Clustering Coefficient CCi(t)  [0, 1] measures the
+                                                                                                              connectivity density among the immediate neighbors of ui:
+
+   3) Four-Tier DNN Splitting Pipeline: Once the ground-to-                                                   C Ci (t)    =        2 · |Ei(t)|     (4)
+air multiplexing is established, the target DNN with L layers                                                                 ki(t) · (ki(t) - 1)
+is partitioned using a dynamic split configuration vector p =
+{p1, p2, p3}, where 1  p1  p2  p3  L, flowing across                                                          where |Ei(t)| is the number of active links existing between
+                                                                                                              the neighbors of ui. A higher CCi(t) indicates stronger local
+the four tiers as follows:                                                                                    connectivity, improving route stability and fault tolerance.
+
+   · Tier 1 (IoT Device): Computes layers 1 to p1, producing                                                     3) Path Length to Cloud (Latency Metric): While prioritiz-
+                                                                                                              ing a high CCi(t) guarantees route stability, routing smashed
+      smashed data, ensuring raw data remains local.                                                          data exclusively through dense drone clusters can lead to
+   · Tier 2 (Primary UAV Output): The Primary UAV j                                                           unnecessarily long, circuitous paths. This directly inflates the
+                                                                                                              multi-hop communication delay (Tcomm). To prevent this,
+      receives and aggregates the smashed data 1s,piarse from                                                 the topological model incorporates Hi,S(t), defined as the
+      its associated ground clients. It then processes this data                                              estimated minimum hop count (or physical path distance) from
+      through the intermediate layers from pj1 to pj2, yielding a                                             the candidate Relay UAV ui to the Cloud Server S:
+      Thihgeherre-sleuvlteilngfeaptauyrleoaredprseizseent|at2si,pojanrse2s|,pjadricsetat=esht2h(e1b; an2d)-.
+      width consumption for the critical inter-UAV wireless link                                              Hi,S(t) = min hops(ui, S | G(t))     (5)
+
+      established with its specifically chosen relay.                                                         Choosing a relay with a smaller Hi,S(t) ensures that the inter-
+   · Tier 3 (Secondary Relay Output): The specific Sec-                                                       mediate data received from a specific primary UAV progresses
+                                                                                                              directly toward the cloud, reducing both communication delay
+      ondary Relay UAV ut,j independently selected by Pri-                                                    and aerial bandwidth consumption.
+      mary UAV j's DDQN agent receives 2s,pjarse and com-
+      putes the final edge-side features up to split point pj3,                                                  4) Joint Topological Utility: Each Primary UAV's dis-
+      generating 3s,pjarse = h3(2s,pjarse; 3). The size |3s,pjarse|                                           tributed DDQN agent selects its specific Relay UAV by
+      represents the final data volume transmitted from this                                                  balancing:
+
+      specific aerial routing chain to the Cloud Server.                                                         · Maximizing CCi(t): To ensure route stability, prevent
+   · Topological Bridge Exception: Crucially, if the LinUCB                                                         packet drop-induced penalties, and provide a reliable
+                                                                                                                    physical foundation for the computation.
+      agent configures this specific secondary relay ut,j as a
+      purely forwarding node to preserve its battery (pj2 = p3j ),                                               · Minimizing Hi,S(t): To ensure rapid data delivery and
+      the transformation function h3(·) behaves strictly as an                                                      minimize end-to-end latency.
+      identity mapping. Consequently, 3s,pjarse = 2s,pjarse.
+   · Tier 4 (Cloud Server): Receives the final edge-side                                                      This combined representation enables the system to identify
+      features up to split point p3, executes the remaining                                                   routes that are both stable and efficient, forming a strong basis
+      layers from p3 to L, computes the loss, and initiates                                                   for subsequent workload allocation.
+
+      the backpropagation chain to return gradients down the
+
+      pipeline.
+                                                                                                                                                   4
+
+C. Smashed Data Model                                             Upon receiving this compressed payload, the subsequent node
+
+   Unlike standard Split Learning, which follows a fixed client-  in the pipeline applies the decompression function Decomp(·)
+server structure, the proposed MTA-SFL framework generates        to reconstruct the sparse vector ^  Rd:
+a sequence of intermediate feature representations (referred to
+as "Smashed Data") corresponding to the dynamic multi-hop                     Decomp(Comp())i =  i,   if i  J                                      (8)
+split configuration p = {p1, p2, p3}. This process ensures that                                  0,   otherwise
+raw, privacy-sensitive data always remains at the IoT device.
+                                                                     2) Communication Cost Calculation: The physical payload
+   The sequential generation of the smashed data across the       size of the sparsified smashed data, denoted as |sparse|,
+four tiers is defined as follows:                                 strictly dictates the bandwidth consumption and is mathemat-
+                                                                  ically calculated as:
+   · Tier 1 (IoT Output): Under the N : 1 association model,
+      each IoT device i  N processes its local data xi up to                    |sparse| = k · (N + r) [bits]                                      (9)
+      layer p1, producing the first smashed data representation
+      1,i = h1(xi; 1), where h1(·) is the forward propagation     where N is the bit-width of the floating-point values (typically
+      function parameterized by weights 1. The physical size      32 bits for standard single-precision), and r = log2 d is the
+      of this payload determines the communication cost over      bit-width overhead required to encode the positional indices.
+      the OFDMA uplink: |1,i| = dim(1,i) × bit width.
+                                                                     The Compression Ratio (CR) achieved by this method
+   · Tier 2 (Primary UAV Output): The Primary UAV                 compared to transmitting the dense, uncompressed vector is:
+      receives and aggregates the smashed data 1,i from its
+      associated ground clients. It then computes higher-level                                   d·N
+      feature representation 2 = h2(1; 2) by processing the                     CR = k · (N + r)                                                   (10)
+      data from layers p1 to p2 where |2| determines inter-
+      UAV communication cost.                                     3) Error Bound and Convergence Guarantee: To ensure
+
+   · Tier 3 (Secondary Relay Output): The DDQN-selected           that this sparsification does not destabilize the MTA-SFL
+      Secondary Relay UAV receives 2 and computes the final
+      edge-side features up to split point p3, generating 3 =     training process, we rely on established error bounds for
+      h3(2; 3) where |3| represents the final data volume         compressed feature spaces. The compression error e =  - ^
+      transmitted from the aerial swarm to the Cloud Server.
+                                                                  satisfies:
+   · Topological Bridge Exception: If the LinUCB agent
+      configures that relay UAV is resource-constrained, the                    e22  C · k-2                                                       (11)
+      system enforces p2 = p3 resulting in 3 = 2, where
+      the UAV acts only as a forwarding node.                     where C is a bounding constant and  > 0 is the decay rate
+                                                                  of the feature coefficients' magnitudes. This bound mathemat-
+As data moves through the tiers, it is progressively transformed  ically guarantees that the extra error term introduced by Top-k
+into lower-dimensional representations, reducing communica-       sparsification decays rapidly as the retention count k increases,
+tion overhead while preserving data privacy.                      ensuring that the multi-tier framework converges to a valid
+                                                                  global model despite the pruned intermediate representations.
+
+                                                                  E. Latency at Each Stage
+
+D. Communication Overhead Reduction and Top-k Sparsifi-           In the proposed MTA-SFL framework, the total latency
+cation
+                                                                  for one training iteration includes both computation at each
+   To reduce the communication overhead of transmitting high-
+dimensional smashed data  over bandwidth-constrained UAV          node and communication across wireless links. Let C(a, b)
+wireless links, the MTA-SFL framework employs a Top-k
+Sparsification strategy. Instead of uniformly reducing preci-     denote the total Floating Point Operations (FLOPs) required
+sion, this approach keeps only the most important features
+while discarding less significant values, preserving the global   to compute both the forward and backward passes for DNN
+model's convergence rate.
+                                                                  layers a through b. Let B represent the batch size of the
+   1) Sparsification Logic: For a tensor   Rd, the set of
+indices J corresponding to the k elements with the largest        training data, and fn represent the CPU frequency (cycles per
+absolute magnitudes:                                              second) of node n.
+
+                                                                  1) Stage 1: Static IoT Devices (N ): Under the N : 1
+
+                                                                  association, Each IoT device i  N processes data up to split
+                                                                  point p1 and transmit their sparsified payloads to the Primary
+
+                                                                  UAV j  Upri.
+
+J = {j | |j|  |(k)|}        (6)                                   ·  CCoommpmuutnaticioanti:onT:coTmcpo,mi m=,iC=(1,f|pi11s),p·iaRBris,ej|(+t)|1|
+                                                                  ·
+
+where |(k)| is the k-th largest absolute value in the vector .    Because the Primary UAV must wait for all associated clients
+The compression function Comp(·) encodes only these critical
+values alongside their corresponding structural indices:          to deliver their data before proceeding, the total latency is
+
+                                                                  dominated by the slowest one:
+
+Comp() = Encode({j, j}jJ )  (7)                                               Tstage,1 = max(Tcomp,i + Tcomm,i)                                    (12)
+
+                                                                                                  iN
+                                                                                                                                   5
+
+2) Stage 2: Primary UAV (j  Upri): The Primary UAV                                      where  represents the effective switched capacitance of the
+                                                                                        specific node's processor architecture and Bj represenets the
+aggregates the incoming data, processes the intermediate lay-                           batch size of specific primary UAV.
+
+ers from pj1 to p2j , and transmits the sparsified representation                          Topological Bridge Exception: If the LinUCB agent config-
+2s,pjarse to its independently selected Secondary Relay UAV                             ures the Relay UAV ut,j as a topological bridge, it strictly
+                                                                                        enforces p2 = p3. So, the computation energy Ecomp,ut,j
+ut,j  U .                                                                               becomes zero, thereby preserving the node's battery reserves.
+
+·  Computation:       Tcomp,j    =  C(p1j ,p2j )·Bj                                        2) Communication Energy: Communication energy repre-
+                                           fj                                           sents the power consumed by the RF antennae to transmit
+                                                                                        the Top-k sparsified smashed data (sparse) and receive the
+   (where Bj is the batch size aggregated at UAV j).                                    backpropagated gradients. Let Ptx be the transmission power
+                                       |2s,pjarse |+|2 |                                of a given node. Utilizing the transmission latency Tcomm
+·  Communication:      Tcomm,j      =     Rj,ut,j (t)                                   defined in the previous stage, the communication energy is
+                                                                                        calculated as:
+· Total Stage 2 Latency: Tstage,2 = Tcomp,j + Tcomm,j
+                                                                                           · Tier 1 (IoT Device i): Ecomm,i = Ptx,i · Tcomm,i
+3) Stage 3: Secondary Relay UAV (ut,j  U ): The work-                                      · Tier 2 (Primary UAV j): Ecomm,j = Ptx,j · Tcomm,j
+                                                                                           · Tier 3 (Secondary Relay ut,j ): Ecomm,ut,j = Ptx,ut,j ·
+load at this stage is dynamically dictated by the route-specific
+                                                                                              Tcomm,ut,j
+LinUCB agent. The relay processes layers from p2j to p3j and                            By utilizing the sparsified transmission time Tcsopmarmse, the
+forwards 3s,pjarse to the Cloud Server.                                                 framework ensures that communication energy gets reduced
+                                                                                        proportionally with the compression ratio k.
+·  Computation:       Tcomp,ut,j    =  C(pj2,p3j )·Bj
+                                            fut,j                                          3) UAV Propulsion (Hovering) Energy: Unlike the static
+                                                                                        ground-based IoT devices, the aerial UAVs consume a con-
+   (Topological Bridge Exception: If the LinUCB agent                                   tinuous amount of energy to maintain their hovering positions
+                                                                                        during the sequential training round. Let Phover,u denote the
+   configures this node as a purely forwarding bridge to pre-                           constant hovering power of UAV u. The propulsion energy
+                                                                                        consumed during one global iteration is:
+   serve its battery, p2j = pj3. Consequently, C(p2j , pj3) = 0,
+· CreodmucminugnTiccaomtiop,nu:t,jTctoomemxa,uctt,ljy=ze|ro3sR),pj.aurts,je,|S+(|t) 3|
+· Total Stage 3 Latency: Tstage,3 = Tcomp,ut,j +
+
+   Tcomm,ut,j
+
+4) Stage 4: Cloud Server (S): The Cloud Server aggregates
+
+the smashed data received by the relay UAV, computes the
+
+remaining layers up to the output layer L, calculates the loss
+
+function, and initiates the backpropagation chain. Because it
+
+does not forward smashed data (it only returns gradients 3,
+
+which are already accounted for in Stage 3's communication                              Ehover,u = Phover,u · Ttotal(pt,j, ut,j )  (14)
+
+link), it incurs only computation latency.
+
+·  Computation:       Tcomp,S    =  C (p3 ,L)·B                                            4) Total and Residual Energy Update: The total energy
+                                          fS                                            consumed by any participating node n  {i, j, ut,j} for a
+· Total Stage 4 Latency: Tstage,4 = Tcomp,S                                             single communication round t is:
+
+5) Total End-to-End Latency: The aggregate latency Ttotal
+
+for a complete training round, balancing computation and                                Etotal,n(t) = Ecomp,n(t) + Ecomm,n(t) + Ehover,n(t) (15)
+
+communication across all nodes is:
+
+                                                  4                       (13)          (For IoT devices, Ehover,i = 0)
+                                                                                           Finally, the residual battery level of node n at the end of
+              Ttotal(pt,j, ut,j ) = Tstage,k
+                                                                                        round t is updated via standard subtraction:
+                                       k=1
+
+F. Energy Consumption Model                                                             Eres,n(t + 1) = Eres,n(t) - Etotal,n(t)    (16)
+
+In the proposed MTA-SFL framework, the edge devices are                                                    IV. PROBLEM FORMULATION
+
+strictly battery-constrained, while the Cloud Server is assumed                            Due to rapidly changing network conditions such as channel
+                                                                                        quality, battery levels, and topology, the optimal routing and
+to have unlimited power; therefore, its energy consumption                              computation strategy must be determined dynamically. We
+                                                                                        formulate the Multi-Tier Adaptive Split Federated Learning
+is omitted from the optimization objective. The total energy                            (MTA-SFL) task as an online joint optimization problem,
+                                                                                        where decisions are made at each training round t.
+consumption per training round includes computation, com-
+                                                                                           To support a true multi-path mesh topology, each Primary
+munication, and propulsion energy (for UAVs).                                           UAV j  Upri independently establishes its own routing and
+                                                                                        computational pipeline. Let the joint action taken for the data
+1) Computation Energy: The computational energy repre-                                  stream originating from Primary UAV j at round t be defined
+                                                                                        as at,j = (pt,j, ut,j). Here, ut,j  U is the specific Secondary
+sents the power drained by the node's CPU or edge GPU                                   Relay UAV selected by Primary UAV j's DDQN routing
+                                                                                        agent, and pt,j = {p1, p2, p3} is the DNN split configuration
+to process its assigned layers of the DNN. Given the split                              subsequently dictated by the LinUCB agent for that specific
+configuration p = {p1, p2, p3} and the total aggregated batch                           route.
+
+size B, the computation energy for each tier is defined as:
+
+·  Tier    1  (IoT  Device  i):  Ecomp,i  =  i       ·  fi2  ·  C(1, p1)  ·  B
+                                                                             N
+
+   (Note: The batch size is distributed across the N associ-
+
+   ated IoT devices).
+
+· Tier 2 (Primary UAV j): Ecomp,j = j ·fj2·C(pj1, pj2)·Bj
+                                                                         f2
+·  Tier    3  (Secondary  Relay     ut):  Ecomp,ut,j         =  ut,j  ·          ·
+                                                                           ut,j
+   C(p2j , pj3) · Bj
+                                                                                                                                        6
+
+A. System Cost Function per Routing Chain                                                    C4: UAV Multiplexing Capacity: To avoid overloading the
+                                                                                          Primary UAV, the N : 1 OFDMA association must adhere to
+   At each communication round t, rather than evaluating a                                its maximum connection limit Kmax:
+single global bottleneck, the system incurs a specific scalar
+cost C(at,j) for each parallel routing chain established by a                                 ai,j (t)  Kmax, j  Upri, t                (21)
+Primary UAV j. The objective of the framework is to minimize
+this cost independently across all active routes.                                         iN
+
+   Let Aactive,j(t) = Nj  {j, ut,j} represent the set of                                     C5: Strict Data Privacy: To ensure strict data privacy in
+all active, battery-constrained nodes in the specific pipeline                            Split Federated Learning, raw data xi from any IoT device is
+originating from Primary UAV j (where Nj represents its                                   never transmitted over the network. Only sparsified interme-
+specific associated ground IoT cluster, j is the Primary UAV                              diate representations are shared beyond Tier 1:
+itself, and ut,j is its chosen Relay UAV). We formulate the
+instantaneous cost function for route j as follows:                                       xi / {1s,piarse, 2sparse, 3sparse}, i  N , t  (22)
+
+C(at,j ) =  · Ttotal(at,j ) +  ·                                       Etotal,n(at,j )    C. Regret Minimization Objective
+                                                                         Eres,n(t)
+                                                       nAactive,j (t)                        Due to the highly dynamic nature of UAV swarm topology
+                                                                                    (17)  and ground-to-air OFDMA channels, future network condi-
+             - 1 · CCut,j (t) + 2 · Hut,j,S (t)                                           tions such as mobility, channel variations, and battery levels
+                                                                                          cannot be predicted in advance. As a result, finding the
+   Where the specific terms represent the following optimiza-                             absolute optimal joint action at at every time step is impossible
+tion objectives:                                                                          for a standard deterministic algorithm. Instead, we formulate
+                                                                                          the problem as an online sequential learning problem.
+· Ttotal(at,j): The end-to-end latency (computation + spar-
+                                                                                             Let at,j = (pt,j, ut,j) be the optimal joint action with all
+   sified communication) across all four tiers for this specific                          current and future network conditions. The optimal expected
+                                                                                          cost for route j is:
+   route.
+   : Etotal,n
+·              The  Energy  Penalty  Ratio.                            As  the  battery
+    Eres,n
+
+   Eres,n(t) of any node in route j approaches zero, this
+
+   penalty approaches infinity, forcing the LinUCB agent to                                   at,j  =  arg min E[C(at,j)]               (23)
+   trigger the topological bridge (p2 = p3) for ut,j.
+                                                                                                              at,j
+
+· CCut,j (t): The Local Clustering Coefficient of the chosen                                 To evaluate performance of our framework, we use the
+   relay ut,j. The negative sign ensures that maximizing                                  cumulative regret metric, denoted as RT over T rounds. Regret
+                                                                                          measures the cumulative performance penalty of our proposed
+   "Small-World" stability actively reduces the route's cost.                             sequential policy (the DDQN router and LinUCB allocator)
+                                                                                          compared to the optimal oracle:
+· Hut,j,S(t): The hop-count path length from the chosen
+   relay ut,j to the Cloud Server.
+
+B. System Constraints                                                                           T
+
+   The minimization of the objective cost function C(at,j)                                RT =       E[C(at,j)] - E[C(at,j )]           (24)
+for each route is subject to the following strict physical,
+operational, and privacy constraints:                                                           t=1
+
+   C1: Sequential Split Feasibility: For each Primary UAV j,                                 Final Optimization Goal: The goal is to design a sequential
+the chosen DNN split points must map to a sequentially valid                              decision framework that minimizes regret growth rate over
+forward-propagation path across the L layers:                                             time. Therefore, we aim to achieve:
+
+           1  pj1  p2j  pj3  L, j  Upri, t                                                             lim RT = 0                       (25)
+                                                                                (18)                 T  T
+
+   C2: Latency Deadline Constraint: To prevent severe                                     This sub-linear regret ensures that the proposed
+straggler effects from holding up the asynchronous global                                 DDQN­LinUCB framework successfully learns near-optimal
+aggregation, the total end-to-end latency of any given routing                            routing and split decisions, even under dynamic network
+chain must not exceed a predefined system deadline Tmax:                                  conditions.
+
+           Ttotal(at,j )  Tmax, j  Upri, t                                      (19)
+
+   C3: Energy Viability Constraint: No battery-powered                                               V. PROPOSED MTA-SFL METHODOLOGY
+edge node can be assigned a computational or communication
+workload that requires more energy than it currently holds in                                To resolve the joint optimization problem formulated in
+its residual battery. For every active pipeline Aactive,j(t):                             Section IV and successfully navigate the dynamic bottleneck,
+                                                                                          we propose a multi-agent framework. At the beginning of each
+Etotal,n(at,j ) < Eres,n(t), n  Aactive,j (t), j  Upri, t                                 round t, a DDQN agent selects the routing path, followed by
+                                                                       (20)               a LinUCB agent that allocates the computational workload
+                                                                                          across the newly established route.
+                                                                                                7
+
+A. DDQN-Based Topological Routing with Intrinsic Motiva-           As the agent explores a routing path, N increases and rint
+tion                                                               gradually decreases, allowing the agent to shift smoothly from
+                                                                   exploration to exploitation.
+   In highly mobile UAV swarms, centralizing the routing
+decision for all data streams through a single relay creates          2) Double DQN Update Rule: To map high-dimensional
+a severe computational and bandwidth bottleneck. Therefore,        states to optimal actions, the agent uses a primary Q-network
+we formulate the Tier-3 relay selection process as a distributed   Q(s, a; ) along with a target network Q(s, a; ). The Double
+Markov Decision Process (MDP). Each Primary UAV j  Upri            DQN framework is adopted to reduce overestimation bias in
+hosts its own DDQN agent (or queries a shared, decentralized       standard Q-learning. The target value Yt is computed using
+policy) to concurrently select its optimal Secondary Relay         decoupled action selection and evaluation:
+UAV.
+                                                                     Yt = rtotal(t) +  · Q st+1,j ,
+   1) State Space (S): At the beginning of round t, the DDQN                                                                              (30)
+agent at Primary UAV j observes its localized network state
+st,j  S, which encapsulates the topological and physical                                            arg max Q(st+1,j, a; ); 
+conditions of its accessible candidate Secondary Relay UAVs:
+                                                                                                                           a
+
+           st,j = {CC(t), HS(t), Eres(t), SN Rj(t)} (26)           where   (0, 1) is the discount factor. The primary network
+                                                                   weights  are iteratively optimized by minimizing the Mean
+where CC(t) is the array of Local Clustering Coefficients,         Squared Error (MSE) loss:
+HS(t) represents the minimum hop counts to the Cloud Server,
+Eres(t) is the residual energy vector of the candidates, and       L() = E (Yt - Q(st, at; ))2  (31)
+SN Rj(t) represents the instantaneous link qualities relative
+to Primary UAV j.                                                  This routing step establishes a stable and efficient multi-hop
+                                                                   path, which is then used by the LinUCB agent for workload
+   2) Action Space (A): Based on the observed state st,j,          allocation.
+Primary UAV j selects an action at,j  A, which corresponds
+to choosing a specific Secondary Relay UAV ut,j  U to                 B. LinUCB-Based Dynamic Workload Allocation
+serve as the active Tier-3 node for its specific data stream.
+This distributed action space allows multiple Primary UAVs            Immediately following the distributed DDQN routing deci-
+to route through different, parallel relays, vastly expanding      sions, a set of parallel physical multi-hop chains is established
+the swarm's effective bandwidth.                                   across the swarm. For a given Primary UAV j, its specific route
+                                                                   is: Static IoT Cluster  Primary UAV j  Chosen Relay
+   3) Extrinsic Reward Design (rext): The objective of the         UAV ut,j  Cloud Server (S). Because the computational
+DDQN agent at Primary UAV j is to maximize its cumulative          capabilities and battery levels across these independent routes
+reward, which is inversely proportional to its specific routing    are highly heterogeneous, a uniform split configuration is
+chain's system cost. The extrinsic reward rext,j(t) is defined     mathematically inefficient.
+as:
+                                                                      To prevent processing bottlenecks, we deploy the Contex-
+rext,j (t) = 1·CCut,j (t)-2·Hut,j,S (t)-3·      Etotal,ut,j (t)    tual Multi-Armed Bandit algorithm (LinUCB) independently
+                                                                   across each established route to dynamically dictate the op-
+                                                Eres,ut,j (t)      timal DNN split configuration pt,j = {p1, p2, p3} for that
+                                                            (27)   specific data stream.
+
+This reward forces each Primary UAV to independently dis-             1) Context Observation (xp,t,j): For the route established
+                                                                   by Primary UAV j, the LinUCB agent observes a specific d-
+cover paths that are simultaneously short, highly clustered, and   dimensional Context Vector, xp,t,j  Rd, encapsulating the
+                                                                   real-time resource availability of that exact chain:
+energy-abundant.
+
+1) Pseudo-Count Exploration (Intrinsic Motivation): A key
+
+limitation of standard Deep Reinforcement Learning (DRL) in
+
+dynamic Mobile Ad Hoc Networks (MANETs) environments
+
+is routing stagnation. Common exploration strategies often
+
+converge early to suboptimal paths, and when these paths           xp,t,j = [Eres,i (t), Eres,j (t), Eres,ut,j (t), fi , fj , fut,j ,
+                                                                              Ri,j (t), Rj,ut,j (t), Rut,j,S (t)]
+fail due to UAV mobility, the agent struggles to discover new                                                                         (32)
+
+routes.
+
+To address this, we augment the DDQN with an intrinsic
+
+motivation mechanism based on Pseudo-Count Exploration,
+
+encouraging the agent to explore new and unvisited network         This vector ensures the LinUCB agent acts with perfect
+topologies. Let N^ (s, a) denote the pseudo-count estimate of      awareness of the specific physical limitations of the distinct
+                                                                   route chosen by Primary UAV j's DDQN agent. The agent
+selecting relay a in state s. We define the intrinsic exploration  selects an action corresponding to a valid split configuration
+                                                                   p  P, where the action space is strictly bounded by the
+bonus as:                                                          constraint P = {(p1, p2, p3) | 1  p1  p2  p3  L}.
+
+                  rint(t) =  N^ (st,j , at,j )  (28)                  The objective of the LinUCB agent is to maximize a
+                                                                   localized payoff (reward) rt(p), derived from the workload-
+where  > 0 is the exploration coefficient. The utilization of      specific components of the global system cost function defined
+total award to update the DDQN becomes:
+
+           rtotal(t) = rext(t) + rint(t)        (29)
+                                                                                                                                            8
+
+in Section IV. Specifically, it aims to reduce end-to-end latency   made first, followed by workload allocation based on the
+and the energy penalty ratio across all active nodes Aactive(t):    resulting network conditions.
+
+rt(p) = -  · Ttotal(pt,j , ut,j )                                      The overall operational flow of the system is outlined
+                                                                    in Algorithm 1, which governs each training round. It first
+                +·                Ecomp,n(p) + Ecomm,n(p)           invokes Algorithm 2 to establish the topological route, and
+                                                                    subsequently invokes Algorithm 3 to dictate the DNN split
+                    nAactive (t)          Eres,n(t)                 configuration based on the route's specific physical context.
+
+                                                       (33)                           VI. THEORETICAL ANALYSIS
+
+As the residual battery of the chosen Relay UAV, Eres,ut (t),          To validate the robustness of the proposed Multi-Tier Adap-
+                                                                    tive Framework, we present a theoretical analysis of the
+approaches a critical threshold, the energy penalty ratio           convergence properties for both the Double Deep Q-Network
+                                                                    (DDQN) and the Contextual Bandit (LinUCB) algorithms. We
+Ecomp,ut,j    approaches infinity, driving the reward rt(p) toward  further prove that their simultaneous operation reaches a stable
+ Eres,ut,j                                                          Nash Equilibrium.
+
+negative infinity. To maximize the reward and prevent network
+
+failure, the LinUCB agent selects an action p that neutralizes
+
+the Ecomp,ut,j term. Because computational energy is directly
+proportional to the number of assigned layers, the agent sets
+
+p2 = p3, yielding C(p2, p3) = 0 FLOPs, making the relay a           A. Stability Analysis of Topological Routing (DDQN)
+
+pure forwarding node with zero computation, thus preserving            The high mobility of UAV swarms introduces non-
+                                                                    stationarity in the network graph G(t), which can lead to
+its battery.                                                        unstable Q-value updates in standard reinforcement learning.
+                                                                    To ensure reliable performance, it is necessary to establish the
+   LinUCB models the expected reward of an action p as a            convergence of the DDQN agent enhanced with Pseudo-Count
+linear function of the context vector: E[rt(p) | xp,t] = xp,tp,     exploration.
+where p is an unknown weight vector for action p.
+                                                                       Let T denote the Bellman optimality operator applied to the
+To balance exploitation and exploration, the agent computes         Q-values during the DDQN update. For a given state-action
+                                                                    pair (s, a) at time step t, the operator with the hybrid reward
+an Upper Confidence Bound (UCB) for every valid split               is defined as:
+
+configuration:
+
+            UCBt(p) = xp,t^p + ucb xp,tA-p 1xp,t       (34)
+
+where ^p is the Ridge Regression estimate of the weights, Ap        T Q(s, a) = E rext(s, a) +        N^t  (s,  a)  +    max  Q(s  ,  a  )
+is the covariance matrix capturing the feature correlations, and
+ucb > 0 is the exploration width. The agent then selects the                                                             a A
+split configuration that maximizes this bound:
+                                                                                                                                      (40)
+
+                                                                    where rext is the topological and energy reward, N^t(s, a) is
+
+                                                                    the pseudo-count of visits,  is the exploration coefficient, and
+
+                                                                      (0, 1) is the discount factor.
+
+              pt = arg max        xp,t^p                            Lemma 1 (Contraction Mapping and Asymptotic Stability):
+
+                              pP                                    Given that the extrinsic reward is strictly bounded such that
+
+                                                       (35)         rext  [0, Rmax], and the pseudo-count accurately tracks visi-
+                                                                    tation frequencies, the Bellman operator T for the exploration-
+                                  + ucb xp,tA-p 1xp,t
+
+                                                                    augmented DDQN is a strict -contraction mapping in the
+
+   After executing the training round with the selected split       supremum norm. Furthermore, the routing policy asymptoti-
+pt and route ut, the system observes the resulting latency
+and energy consumption to compute the reward rt(pt). The            cally stabilizes around the true topological utility.
+LinUCB agent then updates its model parameters for the
+chosen action pt:                                                   Proof: To establish stability, we show that the operator T
+
+                                                                    reduces the maximum difference between any two arbitrary Q-
+
+                Apt  Apt + xpt,txpt,t                               functions Q1 and Q2. We evaluate the supremum norm (max
+                bpt  bpt + rt(pt)xpt,t                              norm) of their difference:
+                 ^pt  Ap-t1bpt
+                                                       (36)          T Q1 - T Q2 = max |T Q1(s, a) - T Q2(s, a)| (41)
+                                                       (37)
+                                                       (38)                                                 s,a
+
+This adaptive strategy allows the system to continuously adjust     Substituting our operator equation into the above, we get:
+workload distribution based on changing energy levels and                  |T Q1(s, a) - T Q2(s, a)| =
+network conditions.
+                                                                    E rext +   N^t  +            max       Q1(s,    a)
+
+                                                                                                   a                                  (42)
+
+B. Joint Training and Inference Procedure                           - E rext +      N^t          +         max  Q2(s,    a)
+
+   To implement the MTA-SFL framework, the DDQN routing                                                      a
+agent and LinUCB workload allocator must operate in a strict
+sequential manner. This ensures that routing decisions are             At any given time step t, both the extrinsic reward rext and
+                                                                    the pseudo-count term  N^t are deterministic scalars for a
+                                                                                                                                                    9
+
+Algorithm 1 MTA-SFL Joint Execution Phase                            Algorithm 2 Distributed DDQN-based Topological Relay
+
+1: Inputs: Network graph G(t), global DNN model with L               Selection
+
+     layers, total communication rounds T , static IoT devices       1: Inputs: Local graph state st,j observed by Primary UAV
+                                                                        j, Q-networks Q() and Q(), exploration rate , intrin-
+   N , Primary UAV set Upri, candidate Relay set U .
+2: Initialize: DDQN primary/target network weights (, ),                 sic coefficient .
+
+     LinUCB parameters (Ap, bp) for all p  P.                        2: Output: Selected Secondary Relay UAV ut,j for Primary
+
+3: for each training round t = 1, 2, . . . , T do                        UAV j.
+
+4: Phase I: OFDMA Association & State Observation                    3: Compute Pseudo-Count N^ (st,j, a) for all candidate relays
+
+5: Associate each IoT device i  N to a Primary UAV                       a  U based on visit density.
+
+     j  Upri based on maximum SNR.                                   4:  Calculate  Intrinsic          Reward  bonus:  rint  =  
+
+     Allocate  OFDMA       uplink  bandwidth  Btotal  to  the  Kj                                                                  N^ (st,j ,a)
+                                                Kj
+6:                                                                   5: Generate a random exploration probability   [0, 1].
+
+     connected devices for each active Primary UAV.                  6: if  <  then
+
+7: Phase II: Distributed Routing & Contextual Alloca-                7: Select Relay ut,j randomly from candidate set U (Pure
+
+     tion                                                                Exploration).
+
+8: for each active Primary UAV j  Upri do                            8: else
+
+9: Primary UAV j observes local aerial network state                 9:  Select ut,j = arg maxaU               Q(st,j, a; )     +  
+
+     st,j .                                                                                                                           N^ (st,j ,a)
+
+10:  Execute Algorithm 2 with state st,j to select specific              (Exploitation + Intrinsic Bonus).
+
+     Secondary Relay UAV ut,j.                                       10: end if
+
+11:  Identify the bottleneck IoT device i  N for this                11: return ut,j .
+
+     specific ground cluster.
+
+12:  Extract hardware context vector xp,t,j for this newly           Algorithm 3 Route-Specific LinUCB Adaptive Split Selection
+
+     established route.                                              1: Inputs: Route-specific context vector xp,t,j  Rd, explo-
+                                                                        ration width parameter ucb.
+13:  Execute Algorithm 3 with context xp,t,j to determine
+                                                                     2: Output: Optimal multi-point split configuration pt,j for
+     the route-specific split pt,j = {p1, p2, p3}.                      Primary UAV j's route.
+
+14: end for
+
+15: Phase III: Distributed Forward Pass & Sparsification             3: for each valid forward-propagating split configuration p 
+
+16: for each established route j do                                      P do
+
+17:  if LinUCB dictates p2 = p3 then                                 4: if arm p is new (parameters not yet initialized) then
+
+18:        Configure Relay ut,j strictly as a Topological                     Initialize covariance matrix Ap = Id and bp = 0d×1.
+
+           Bridge (C(p2, p3) = 0 FLOPs).                             5:
+
+19:  end if                                                          6: end if
+                                                                     7: Compute Ridge Regression weight estimate: ^p =
+20: Sequentially process and transmit Top-k sparsified
+          smashed data 1s,piarse, 2s,pjarse, 3s,pjarse across the 3        Ap-1bp.
+                                                                     8: Calculate expected linear payoff: Pp = xp,t,j^p.
+          physical tiers.
+                                                                     9: Calculate confidence interval width: CIp =
+21: end for
+
+22: Phase IV: Cloud Aggregation & Backpropagation                        ucb xp,t,j Ap-1xp,t,j .
+
+23: Cloud Server aggregates received edge features, com-             10: Compute Upper Confidence Bound: U CBt,j(p) = Pp+
+       putes the remaining layers to L, calculates global loss,
+                                                                         C Ip .
+
+       and executes backpropagation.                                 11: end for
+24: Return gradients L sequentially down the established,
+                                                                     12: Select the split configuration that maximizes the
+
+     multi-path routing chains.                                          exploration-exploitation bound:
+
+25: Phase V: Distributed Agent Updates
+
+26: for each active Primary UAV j  Upri do                                  pt,j = arg max             xp,t,j ^p + ucb  xp,t,j A-p 1xp,t,j
+                                                                                                                                           (39)
+27:  Observe actual route latency Ttotal(pt,j, ut,j) and                                           pP
+
+     node energy expenditures for this specific chain.               13: return pt,j .
+
+28:  Calculate Extrinsic Reward rext,j(t) and LinUCB
+
+     payoff rt,j (pt,j ).
+
+29:  Store transition (st,j , ut,j , rext,j (t), st+1,j ) in the
+
+     DDQN replay buffer and asynchronously update                    fixed state-action pair. As a result, they cancel out when we
+                                                                     subtract the two expectations:
+     weights .
+
+30:  Update LinUCB covariance matrix Apt,j and vector
+
+     bpt,j exclusively for arm pt,j using rt,j (pt,j ).              |T Q1(s, a)-T Q2(s, a)| =  E max Q1(s, a) - max Q2(s, a)
+
+31: end for                                                                                                    a                   a
+
+32: end for                                                                                                                                      (43)
+
+                                                                        Using the fundamental property of the maximum operator,
+                                                                     the difference between the maximums of two functions is
+                                                                     always less than or equal to the maximum of their differences.
+                                                                                                                                                    10
+
+Therefore:                                                                Because Ap is positive-definite, its eigenvalues monotonically
+                                                                          increase with every update, causing the eigenvalues of A-p 1 to
+|T  Q1(s,  a)  -  T  Q2(s,  a)|      max   |Q1(s,  a)     -  Q2(s,  a)|   strictly decrease. As a result, the term xp,tAp-1xp,t approaches
+                                                                          zero over time.
+                                     s ,a
+                                                                             Since the LinUCB agent selects the split configuration that
+                                                                    (44)
+                                                                          maximizes the Upper Confidence Bound:
+Which implies:
+
+               T Q1 - T Q2  Q1 - Q2                                 (45)
+
+   Since  < 1, T is a contraction mapping. By the Banach                         pt = arg max        xp,t^p
+
+Fixed-Point Theorem, the DDQN updates converge to a unique                                       pP
+fixed point Q.
+                                                                                                                                                    (51)
+   While Q-values converge, the intrinsic reward must vanish
+over time. As t  , N^t(s, a)  , implying:                                                                + ucb xp,tAp-1xp,t
+
+                     lim                   = 0.                     (46)  This balances exploration (large Ap-1) and exploitation (high
+                                                                          reward). As t  , the confidence term vanishes, so the
+                     t N^t(s, a)
+                                                                          estimate converges to the true reward. Hence, LinUCB selects
+Thus, the intrinsic term fades, and the final Q-values Q reflect          the optimal split configuration p that minimizes latency while
+only the true extrinsic rewards.
+                                                                          respecting energy constraints.
+
+B. Convergence Analysis of Contextual Split Learning
+
+   Once the DDQN establishes the routing path, the LinUCB                 C. Joint System Equilibrium and Cumulative Regret
+
+agent must quickly learn the optimal DNN split configuration              In a multi-agent framework, individual convergence of
+pt  P based on the hardware context xp,t. Poor decisions
+can cause delays or failures in a volatile aerial swarm, so it is         DDQN and LinUCB is necessary, but not sufficient. Since
+
+essential to show that its estimation error decreases over time.          the DDQN's routing decision ut defines the context xp,t for
+                                                                          LinUCB, we must ensure their joint behavior converges to a
+   LinUCB assumes the expected reward is linear for a given
+split configuration p with respect to the context vector xp,t             stable equilibrium.
+Rd, i.e., there exists a true parameter vector  such that:
+                                                                             Let the joint action be at = (ut, pt) at round t. Their
+                                                                          interaction is modeled as a sequential cooperative game aimed
+
+                     E[rt(p) | xp,t] = xp,t                         (47)  at minimizing the global system cost C(at) defined in Section
+                                                                          IV.
+
+   Lemma 2 (LinUCB Confidence Ellipsoid and Error Bound):                 Theorem 1 (Cooperative Nash Equilibrium and Sub-Linear
+
+Assume the context vectors are bounded such that xp,t2                    Regret): Given the asymptotic stability of the DDQN (Lemma
+1, and the true parameters satisfy p2  1. With a proba-
+bility of at least 1 - , for any   (0, 1), the estimation error           1) and the confidence-bounded convergence of the LinUCB
+
+between the predicted reward and the true expected reward for             (Lemma 2), the sequential execution of the MTA-SFL frame-
+any split configuration p at round t is strictly bounded by the
+                                                                          work guarantees that the multi-agent system converges to a co-
+Upper Confidence Bound (UCB) margin.
+      Proof: At round t, the LinUCB agent estimates  using                orepgerreattivReTNiasshbEouqnudileibdribuym.O~FurdtheTrm+ore,  the joint  cumulative
+                                                                                                                                         |S ||A|T   , ensuring
+2-regularized Ridge Regression. It is updated using the past
+context reward pairs:                                                     optimal system behavior over time.
+
+                                                                          Proof: In a sequential cooperative game, equilibrium
+
+                                                                          occurs when neither agent can improve the global reward
+
+                            ^p = Ap-1bp                             (48)  by changing its action alone. From Lemma 2, for any route
+                                                                          ut, LinUCB selects the optimal split configuration pt that
+where Ap = Id +             t-1  xp,  xp,     is  the  positive-definite  maximizes the expected reward for that specific context xp,t.
+                             =1
+                                     t-1                                  Thus, the LinUCB policy converges to a strict "best-response"
+covariance matrix, and bp =           =1   r  (p)xp,   .
+
+To prove convergence, we bound the difference between                     function to the DDQN's action.
+
+the estimated reward (xp,t^p) and the actual true reward                     Since LinUCB provides the optimal split pt , the DDQN
+                                                                          receives undistorted rewards. The Q-values updated by the
+(xp,tp). Using self-normalized bounds, this error lies within
+
+a confidence ellipsoid:                                                   DDQN:
+
+            xp,t^p - xp,tp  ucb xp,tA-p 1xp,t                       (49)  Q(st,  ut)           rext(ut,  pt )  +    max  Q(st+1,         u)         (52)
+
+                                                                                                                      u
+
+where the exploration multiplier is:                                      thus reflects the true maximal utility of each route. As a result,
+                                                                          DDQN converges to the optimal route ut. Because both agents
+                                      12                                  are executing their optimal policies (D DQN , L inUCB), the
+                     ucb = 1 +          ln                          (50)  system reaches a cooperative Nash equilibrium.
+                                      2
+                                                                             To assess convergence speed, we bound the joint cumulative
+   The key factor in this error bound is Ap-1. As more                    regret RT . The total regret is the performance gap between our
+context data is collected, xp,txp,t is continuously added to Ap.
+                                                                 11
+
+learning framework and an oracle with perfect knowledge of
+the equilibrium state at = (ut , pt):
+
+           T                 T
+
+     RT = E[C(ut, pt)] - E[C(ut , pt )]               (53)
+
+           t=1               t=1
+
+   Since the cost decomposes linearly across agents' localized
+reward structures, the total regret is bounded by the sum
+of their individual regrets. The routing regret is bounded
+by O( |S||A|T ) from the UCB-exploration bound of the
+DDQN, while the workload estimation regret is bounded by
+O(d T log T ) from Lemma 2. Combining both gives:
+
+     RT  O |S||A|T + O d T log T                      (54)
+
+Using Big-O~ notation to absorb logarithmic factors and
+
+constants, the asymptotic upper bound is:
+
+                                      
+         RT = O~ d + |S||A| T
+                                                      (55)
+
+For long-term behavior, the time-averaged regret is:
+
+lim  RT    lim  O~(T )       lim  O~       1  = 0 (56)
+                          =
+T  T       T  T              T             T
+
+   Because it strictly converges to zero, exploration cost van-
+ishes over time, and the MTA-SFL framework converges to
+the optimal joint split-and-route configuration.
+
+                         VII. CONCLUSION
+
+   In this paper, we introduced the Multi-Tier Adaptive Split
+Federated Learning (MTA-SFL) framework to address the
+"dynamic bottleneck" challenges in volatile UAV-IoT envi-
+ronments. By employing a sequential multi-agent approach,
+combining a DDQN-based routing agent for robust path selec-
+tion and a LinUCB-based allocator for adaptive DNN splitting,
+the framework effectively separates routing decisions from
+workload distribution.
+
+   A key contribution is the "topological bridge" mechanism,
+which allows energy-constrained UAVs to stop computation
+and act purely as forwarding nodes, thereby extending network
+lifetime without disrupting communication.
+
+   We further establish theoretical guarantees showing conver-
+gence to a cooperative Nash equilibrium with sub-linear regret.
+Overall, MTA-SFL provides a scalable and energy-efficient
+solution for decentralized edge intelligence. Future work will
+focus on supporting asynchronous training and validating the
+framework through real-world UAV deployments.
+
